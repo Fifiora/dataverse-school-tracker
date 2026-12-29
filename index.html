@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
 <script src="config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <script src="shim.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>DataVerse Africa school tracker</title>
@@ -226,7 +226,7 @@ svg#map{position:absolute;inset:0;user-select:none;-webkit-user-select:none;-web
 <section id="progView" hidden></section>
 <section id="bankView" hidden></section>
 <datalist id="areas"></datalist><datalist id="people"></datalist><datalist id="lgas"></datalist>
-<div class="foot"><p>Everyone who can open this page can read the contacts and notes, so share it only with named team members. Do not enter student names, photos or individual results. Map and school data © OpenStreetMap contributors, Overture Maps, GRID3, geoBoundaries.</p><details class="ev"><summary>About this data, its limits and licences</summary><p>Starting list built 27 Dec 2026 from public sources and is not complete or field-checked. Dashed pins need their location confirmed, and distances are approximate. School contacts come from public sources; the Data bank page lists every source, its date and its limits. Entries show who made them. State and local government boundaries: geoBoundaries (CC BY 4.0), simplified. Map and school data: © OpenStreetMap contributors (ODbL), © Overture Maps Foundation (CDLA-Permissive-2.0; some records Apache-2.0), Finelib, Wikipedia (CC BY-SA). Nationwide directory: GRID3 Nigeria Education Facilities (CC BY), data from December 2020, with names tidied for spacing; and Federal Ministry of Education NEMIS junior and senior secondary school lists (year not stated; none for Bauchi, Borno, Kaduna or Osun); OpenStreetMap (ODbL); Overture Maps (CDLA-Permissive-2.0; some records Apache-2.0). Hollow dashed dots are approximate: the school is listed without coordinates, so it is placed within its town, local government area or state. Added sources are unverified. Ownership comes from GRID3 and the ministry lists as they give it. Where the two disagree, or a school named Government or Community is listed as private, the page says “Ownership unclear”.</p></details></div>
+<div class="foot"><p>Every approved team member can read the contacts and notes, so approve only named team members. Do not enter student names, photos or individual results. Map and school data © OpenStreetMap contributors, Overture Maps, GRID3, geoBoundaries.</p><details class="ev"><summary>About this data, its limits and licences</summary><p>Starting list built 27 Dec 2026 from public sources and is not complete or field-checked. Dashed pins need their location confirmed, and distances are approximate. School contacts come from public sources; the Data bank page lists every source, its date and its limits. Entries show who made them. State and local government boundaries: geoBoundaries (CC BY 4.0), simplified. Map and school data: © OpenStreetMap contributors (ODbL), © Overture Maps Foundation (CDLA-Permissive-2.0; some records Apache-2.0), Finelib, Wikipedia (CC BY-SA). Nationwide directory: GRID3 Nigeria Education Facilities (CC BY), data from December 2020, with names tidied for spacing; and Federal Ministry of Education NEMIS junior and senior secondary school lists (year not stated; none for Bauchi, Borno, Kaduna or Osun); OpenStreetMap (ODbL); Overture Maps (CDLA-Permissive-2.0; some records Apache-2.0). Hollow dashed dots are approximate: the school is listed without coordinates, so it is placed within its town, local government area or state. Added sources are unverified. Ownership comes from GRID3 and the ministry lists as they give it. Where the two disagree, or a school named Government or Community is listed as private, the page says “Ownership unclear”.</p></details></div>
 </div>
 <aside id="panel" hidden aria-label="School details"></aside>
 <div id="banner" hidden>Tap the map where the school is <button id="cancelPick">Cancel</button></div>
@@ -583,7 +583,7 @@ $("progView").innerHTML=act.map(s=>{const wk=[0,1,2,3].map(i=>monday(i)).filter(
 <p class="sub">Quiz summaries follow each assessment and instructor notes are monthly, so not every box is due every week. Keep files in a restricted folder and record only that they arrived.</p></div>`}).join("")+`<div class="box"><h3>Laptop budget</h3>${lap.map(s=>`<div>${esc(s.name)}: ${esc(s.laptopsNeeded)}</div>`).join("")||'<div class="sub">Enter “Laptops needed” on a school to total the cost.</div>'}<p><b>${tot} laptops · ${money(tot*unit)}</b></p><label>Cost per laptop (₦) <input id="unit" type="number" min="0" value="${unit}" style="width:140px"></label></div>`;if(fk)$("progView").querySelector(fk)?.focus({preventScroll:true})}
 /* editing */
 const say=t=>{$("msg").textContent=t;$("msg").hidden=!t};
-const why=e=>/permission|denied|forbidden|unauth/i.test((e&&(e.code+" "+e.message))||"")?"You have view access only. Ask an admin for editor access.":"That did not save. Check your connection and try again.";
+const why=e=>e&&e.code==="expired"?"Your sign-in has expired. Copy anything you just typed, then reload and sign in again.":/permission|denied|forbidden|unauth/i.test((e&&(e.code+" "+e.message))||"")?"You have view access only. Ask an admin for editor access.":"That did not save. Check your connection and try again.";
 async function save(id,changes,isNew){if(ro){say("You have view access only. Ask an admin for editor access.");return false}
 if(!db){say("Saving is not available in this view. Reload and sign in again.");return false}
 const {id:_,...d}=changes;d.updatedAt=new Date().toISOString();if(myId)d.updatedBy=myId;try{const ref=db.collection("schools").doc(id);await (isNew?ref.set(d):ref.update(d));say("");return true}catch(e){const gone=!isNew&&!schools.has(id);const m=gone?"Someone removed this school, so it was not saved.":why(e);say(m);const p=$("perr");if(p)p.textContent=m;return false}}
@@ -627,6 +627,9 @@ $("panel").addEventListener("input",e=>{const k=e.target.dataset.k;if(k){draft[k
 $("panel").addEventListener("change",e=>{if(e.target.dataset.k==="stage"){draft.stage=e.target.value;edited();panel();$("e_stage").focus()}});
 async function doSave(){if(!String(draft.name||"").trim()){$("perr").textContent="Enter the school name.";return false}if(!draft.state){$("perr").textContent="Choose the state.";$("e_state").focus();return false}const w=String(draft.website||"").trim();if(w&&w!==orig.website){draft.website=/^[a-z]+:/i.test(w)?w:"https://"+w}
 const isNew=isNewSel(),ch=isNew?{...draft}:changed();for(const [k,f,m] of [["phone",okTel,"That phone number does not look complete. Use the form 0803 123 4567."],["email",okMail,"That email address does not look right."],["website",v=>/\./.test(v)&&okUrl(v),"That website address does not look right."]])if(!blank(ch[k])&&!f(ch[k])){$("perr").textContent=m;$("e_"+k)?.focus();return false}
+if(!isNew&&db){const ref=db.collection("schools").doc(sel);let cur=schools.get(sel);try{if(ref.merge)cur=await ref.get()||cur}catch(e){$("perr").textContent=why(e);return false}
+const clash=Object.keys(ch).filter(k=>cur&&String(cur[k]??"")!==String(orig[k]??"")&&String(cur[k]??"")!==String(ch[k]??""));
+if(clash.length){for(const k of clash)orig[k]=cur[k];$("perr").textContent="Someone else changed this while you were editing. "+clash.map(k=>k+' is now "'+String(cur[k]??"")+'"').join("; ")+". Press Save again to use yours, or close without saving to keep theirs.";return false}}
 return save(sel,{...ch,...provenance(ch),...uncheck(orig,ch)},isNew)}
 async function logNote(){try{await db.collection("activity").doc(Date.now().toString(36)+Math.random().toString(36).slice(2,6)).set({schoolId:sel,date:$("a_date").value||today(),type:$("a_type").value,person:$("a_who").value.trim(),note:noteText(),createdAt:new Date().toISOString(),...(myId?{by:myId}:{})});$("a_note").value="";$("perr").textContent="";$("hist").innerHTML=hist();return true}catch(x){$("perr").textContent=why(x);return false}}
 async function saveAll(){if(noteText()&&!await logNote())return false;return isNewSel()||Object.keys(changed()).length?doSave():true}
@@ -638,8 +641,8 @@ if(a==="savex"){const n=pending;if(await saveAll()){dirty=false;pending=null;clo
 if(id==="close")tryClose();
 if(id==="pick"){picking=true;view_("map");$("panel").hidden=true;$("banner").hidden=false;closePick();$("mapView").scrollIntoView();if(pinned(draft))flyTo({cx:X(draft.lon),cy:Y(draft.lat),w:Math.min(mv.w,900)});else if(draft.state&&stateAt(mv.cx,mv.cy)!==draft.state){const g=findLga(draft.state,draft.lga);if(g)flyBox(g.bb,1.25);else fitState(draft.state)}else drawMap()}
 if(id==="confirmPin"){if(!schools.has(sel)||await save(sel,{pin:"confirmed"})){draft.pin=orig.pin="confirmed";edited();panel()}}
-if(id==="save"){if(await saveAll())close()}
-if(id==="logAdd"){if(!noteText()){$("perr").textContent="Write what happened first.";$("a_note").focus();return}await logNote()}
+if(id==="save"){const b=e.target;if(b.disabled)return;b.disabled=true;b.textContent="Saving…";let done=false;try{done=await saveAll()}finally{b.disabled=false;b.textContent="Save"}if(done)close()}
+if(id==="logAdd"){if(!noteText()){$("perr").textContent="Write what happened first.";$("a_note").focus();return}const b=e.target;if(b.disabled)return;b.disabled=true;b.textContent="Saving…";try{await logNote()}finally{b.disabled=false;b.textContent="Add to history"}}
 if(id==="del"){if(e.target.dataset.sure){try{await db.collection("schools").doc(sel).delete();dirty=false;close()}catch(x){$("perr").textContent=why(x)}}else{e.target.dataset.sure=1;e.target.textContent="Tap again to remove for everyone"}}});
 addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(picking)endPick();else if(draft)tryClose();else if(!$("dpick").hidden)closePick()});
 $("cancelPick").onclick=endPick;
@@ -651,7 +654,17 @@ else if(v.side){side=v.side;sideMax=60;drawMap();$("list").scrollTop=0}else if(v
 else if(v.go){toMap();goState(v.go)}else if(v.lga){toMap();closePick();const [s,l]=v.lga.split("|");goLga(s,l)}else if(v.map){toMap();showOnMap(v.map)}
 else if(v.id){const s=schools.get(v.id);closePick();open(v.id);if(sel===v.id&&pinned(s))focusOn(X(s.lon),Y(s.lat),Math.min(mv.w,900))}};
 for(const v of ["followView","progView"])$(v).addEventListener("click",e=>{const b=e.target.closest("button[data-id]");if(b){open(b.dataset.id);if(v==="progView"&&sel===b.dataset.id)$("e_startDate")?.closest("fieldset").scrollIntoView({block:"start"})}});
-$("progView").addEventListener("change",async e=>{const c=e.target;try{if(c.id==="unit"){await db.collection("settings").doc("main").set({unit:Math.max(0,+c.value||0)});c.blur();program()}else if(c.dataset.rep){const ref=db.collection("reports").doc(c.dataset.rep),f={[c.dataset.k]:c.checked};if(reports.has(c.dataset.rep))await ref.update(f);else await ref.set({schoolId:c.dataset.school,week:c.dataset.week,...f});program()}say("")}catch(x){if(c.type==="checkbox")c.checked=!c.checked;say(why(x))}});
+const repQ=new Map(),repWait=new Map();
+$("progView").addEventListener("change",async e=>{const c=e.target;
+if(c.id==="unit"){try{await db.collection("settings").doc("main").set({unit:Math.max(0,+c.value||0)});c.blur();program();say("")}catch(x){say(why(x))}return}
+if(!c.dataset.rep)return;const id=c.dataset.rep,k=c.dataset.k,v=c.checked,base={schoolId:c.dataset.school,week:c.dataset.week},known=reports.has(id);
+repWait.set(id,{...repWait.get(id),[k]:v});reports.set(id,{...base,...reports.get(id),[k]:v});program();
+const job=(repQ.get(id)||Promise.resolve()).then(async()=>{const ref=db.collection("reports").doc(id);if(ref.merge)await ref.merge({...base,[k]:v});else if(known)await ref.update({[k]:v});else await ref.set({...reports.get(id)})});
+repQ.set(id,job.catch(()=>{}));const mine=repQ.get(id);
+try{await job;say("")}catch(x){reports.set(id,{...reports.get(id),[k]:!v});say(why(x))}
+await mine;if(repQ.get(id)===mine){repQ.delete(id);repWait.delete(id)}program()});
+window.dvUnsaved=()=>!!(draft&&(dirty||noteText()));
+addEventListener("beforeunload",e=>{if(!window.dvLeaving&&window.dvUnsaved()){e.preventDefault();e.returnValue=""}});
 const pipe=$("pipeView");pipe.onclick=e=>{const b=e.target.closest("button[data-id]");if(b)open(b.dataset.id)};
 const move=(id,k)=>{const s=schools.get(id);if(s&&stageOf(s)!==k)save(id,{stage:k}).then(ok=>{if(!ok)render()})};
 pipe.onchange=e=>{if(e.target.dataset.move)move(e.target.dataset.move,e.target.value)};
@@ -844,7 +857,7 @@ ZONES.forEach(z=>db.collection("schools").where("state","in",STATES.filter(s=>s[
 if(sel&&!isNewSel()&&!schools.has(sel)&&!dirty&&!noteText()){close();say("Someone removed the school you had open.")}
 if(sel&&!dirty&&!picking&&schools.has(sel)&&!$("panel").contains(document.activeElement)){orig={...schools.get(sel)};draft={...orig};panel()}if(Object.values(parts).some(p=>p.length>=1000))say("One region has reached 1,000 schools, so some may not be showing.")},e=>{clearTimeout(timer);say("Could not load the school list. "+why(e))}));
 db.collection("activity").orderBy("createdAt","desc").limit(1000).onSnapshot(q=>{activity=q.docs.map(d=>({...d.data(),_id:d.id}));render();if($("hist")){$("hist").innerHTML=hist();names($("hist"))}},()=>{});
-db.collection("reports").onSnapshot(q=>{reports=new Map(q.docs.map(d=>[d.id,d.data()]));program()},()=>{});
+db.collection("reports").onSnapshot(q=>{reports=new Map(q.docs.map(d=>[d.id,d.data()]));for(const [i,f] of repWait)reports.set(i,{...reports.get(i),...f});program()},()=>{});
 db.collection("settings").onSnapshot(q=>{const m=q.docs.find(d=>d.id==="main");if(m)unit=+m.data().unit||0;program()},()=>{})})();
 window.claude?.hot?.snapshot(()=>({sel,draft,orig,dirty,stage}));
 window.claude?.hot?.ready?.(d=>{stage=d.stage||"";if(d.draft&&d.dirty){sel=d.sel;draft=d.draft;orig=d.orig||{};dirty=true;panel()}render()});

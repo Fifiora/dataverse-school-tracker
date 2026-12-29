@@ -8,8 +8,13 @@
   const sb = configured && window.supabase ? window.supabase.createClient(C.url, C.key) : null;
   let me = null, open;
   const ready = new Promise(r => (open = r));
-  const fail = e => { const x = new Error(e.message || String(e)); x.code = /row-level|permission|42501/i.test(e.message + " " + e.code) ? "forbidden" : e.code; throw x; };
-  const ok = r => (r.error ? fail(r.error) : r.data);
+  const fail = async e => {
+    const x = new Error(e.message || String(e));
+    x.code = /row-level|permission|42501|jwt/i.test(e.message + " " + e.code) ? "forbidden" : e.code;
+    if (x.code === "forbidden" && !(await sb.auth.getSession()).data.session) x.code = "expired";
+    throw x;
+  };
+  const ok = async r => (r.error ? fail(r.error) : r.data);
   const canWrite = () => me && (me.role === "editor" || me.role === "admin");
 
   /* ---------- data files: private storage instead of files beside the page ---------- */
@@ -26,7 +31,7 @@
   async function readAll(name) {
     const out = [];
     for (let from = 0; ; from += 1000) {
-      const rows = ok(await sb.from("docs").select("id,data").eq("collection", name).order("id").range(from, from + 999));
+      const rows = await ok(await sb.from("docs").select("id,data").eq("collection", name).order("id").range(from, from + 999));
       out.push(...rows);
       if (rows.length < 1000) return out;
     }
@@ -41,7 +46,7 @@
       if (w.max) rows = rows.slice(0, w.max);
       const sig = JSON.stringify(rows);
       if (sig !== w.sig) { w.sig = sig; w.next({ docs: rows.map(r => ({ id: r.id, data: () => structuredClone(r.data) })) }); }
-    } catch (e) { w.error && w.error(e); }
+    } catch (e) { w.sig = null; w.error && w.error(e); }
   }
   const refresh = name => { pending.delete(name); watchers.forEach(w => w.name === name && run(w)); };
   const refreshAll = () => { if (!document.hidden && me) watchers.forEach(run); };
@@ -57,9 +62,16 @@
     });
     return Object.assign(query([], null, 0), {
       doc: id => ({
-        set: async d => { ok(await sb.from("docs").upsert({ collection: name, id, data: d })); refresh(name); },
-        update: async d => { const n = ok(await sb.rpc("doc_merge", { p_collection: name, p_id: id, p_patch: d })); if (!n) fail({ message: canWrite() ? "That record no longer exists" : "permission denied" }); refresh(name); },
-        delete: async () => { const gone = ok(await sb.from("docs").delete().eq("collection", name).eq("id", id).select("id")); if (!gone.length && !canWrite()) fail({ message: "permission denied" }); refresh(name); },
+        set: async d => { await ok(await sb.from("docs").upsert({ collection: name, id, data: d })); refresh(name); },
+        update: async d => { const n = await ok(await sb.rpc("doc_merge", { p_collection: name, p_id: id, p_patch: d })); if (!n) await fail({ message: canWrite() ? "That record no longer exists" : "permission denied" }); refresh(name); },
+        merge: async d => {
+          await ok(await sb.from("docs").upsert({ collection: name, id, data: d }, { onConflict: "collection,id", ignoreDuplicates: true }));
+          const n = await ok(await sb.rpc("doc_merge", { p_collection: name, p_id: id, p_patch: d }));
+          if (!n) await fail({ message: "permission denied" });
+          refresh(name);
+        },
+        get: async () => (await ok(await sb.from("docs").select("data").eq("collection", name).eq("id", id).maybeSingle()))?.data || null,
+        delete: async () => { const gone = await ok(await sb.from("docs").delete().eq("collection", name).eq("id", id).select("id")); if (!gone.length && !canWrite()) await fail({ message: "permission denied" }); refresh(name); },
       }),
     });
   }
@@ -69,7 +81,7 @@
     user: {
       id: async () => me.user_id,
       can: async () => canWrite(),
-      profiles: async ids => Object.fromEntries(ok(await sb.rpc("member_names", { p_ids: ids })).map(r => [r.user_id, { name: r.name }])),
+      profiles: async ids => Object.fromEntries(await ok(await sb.rpc("member_names", { p_ids: ids })).map(r => [r.user_id, { name: r.name }])),
     },
     downloads: {
       save: async ({ filename, data }) => {
@@ -88,12 +100,15 @@
 .dvbox h2{margin:0 0 8px;font-size:20px}.dvbox button,.dvbox input,.dvbox select{font:inherit;padding:9px 14px;border-radius:9px;border:1px solid #c9d2e6;background:#fff;color:inherit}
 .dvbox button.go{background:#163a8c;border-color:#163a8c;color:#fff}.dvbox .dvline{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
 .dvm{border-top:1px solid #e3e8f3;padding:10px 0}.dvm small{display:block;color:#56618a;overflow-wrap:anywhere}
-#dvme{position:fixed;right:10px;bottom:76px;z-index:9000;display:flex;gap:6px}#dvme button{font:13px system-ui,sans-serif;padding:7px 11px;border-radius:99px;border:1px solid #c9d2e6;background:#fff;color:#0b1a44;box-shadow:0 2px 8px rgba(0,0,0,.18)}
-@media(min-width:761px){#dvme{bottom:12px}}`;
+#dvme{display:flex;justify-content:flex-end;gap:8px;padding:6px 12px 0}#dvme button{font:13px system-ui,sans-serif;padding:7px 12px;border-radius:99px;border:1px solid #c9d2e6;background:#fff;color:#0b1a44}
+#dvme button.due{background:#ff8a00;border-color:#ff8a00;font-weight:600}`;
   const el = (tag, id, html) => { const e = document.createElement(tag); e.id = id; e.innerHTML = html; document.body.append(e); return e; };
   let gate;
   const screen = html => { gate = gate || el("div", "dvgate", ""); gate.innerHTML = `<div class="dvbox"><h2>DataVerse Africa school tracker</h2>${html}</div>`; return gate; };
-  const signOut = async () => { await sb.auth.signOut(); location.reload(); };
+  const signOut = async () => {
+    if (window.dvUnsaved?.() && !confirm("You have changes that are not saved. Sign out and lose them?")) return;
+    window.dvLeaving = true; await sb.auth.signOut(); location.reload();
+  };
 
   async function start() {
     document.head.insertAdjacentHTML("beforeend", `<style>${css}</style>`);
@@ -115,16 +130,32 @@ ${C.emailLinks ? '<div class="dvline"><input id="dve" type="email" placeholder="
   }
   async function check(user) {
     const r = await sb.from("members").select("user_id,email,name,status,role").eq("user_id", user.id).maybeSingle();
-    if (r.error || !r.data) { screen(`<p>Could not check your access. ${h(r.error?.message || "No membership record.")}</p><div class="dvline"><button id="dvo">Sign out</button></div>`).querySelector("#dvo").onclick = signOut; return; }
+    if (r.error || !r.data) { screen(`<p>Could not check your access. ${h(r.error?.message || "No membership record.")}</p><div class="dvline"><button class="go" id="dvr">Try again</button><button id="dvo">Sign out</button></div>`); gate.querySelector("#dvr").onclick = () => check(user); gate.querySelector("#dvo").onclick = signOut; return; }
     if (r.data.status !== "approved") {
       const g = screen(`<p>${r.data.status === "removed" ? "Your access has been removed." : "Your request is waiting for approval."}</p><p><small>Signed in as ${h(r.data.email)}</small></p><div class="dvline"><button class="go" id="dvr">Check again</button><button id="dvo">Sign out</button></div>`);
       g.querySelector("#dvr").onclick = () => check(user); g.querySelector("#dvo").onclick = signOut; return;
     }
     me = r.data; gate.remove();
     const bar = el("div", "dvme", `${me.role === "admin" ? '<button id="dva">Team access</button>' : ""}<button id="dvo" title="${h(me.email)}">Sign out</button>`);
+    const top = document.querySelector("header"); if (top) top.after(bar);
     bar.querySelector("#dvo").onclick = signOut;
-    if (me.role === "admin") bar.querySelector("#dva").onclick = admin;
+    if (me.role === "admin") { bar.querySelector("#dva").onclick = admin; waiting(); }
+    setInterval(watch, 30000);
     open();
+  }
+  async function waiting() {
+    const b = document.querySelector("#dva");
+    if (!b) return;
+    const r = await sb.from("members").select("user_id").eq("status", "pending");
+    if (r.error) return;
+    b.textContent = r.data.length ? `Team access (${r.data.length} waiting)` : "Team access";
+    b.classList.toggle("due", r.data.length > 0);
+  }
+  async function watch() {
+    if (document.hidden) return;
+    const r = await sb.from("members").select("status").eq("user_id", me.user_id).maybeSingle();
+    if (r.data && r.data.status !== "approved") { window.dvLeaving = true; location.reload(); }
+    else if (me.role === "admin") waiting();
   }
   async function admin() {
     const d = el("div", "dvadmin", '<div class="dvbox"><h2>Team access</h2><p>Loading…</p></div>');
@@ -136,19 +167,26 @@ ${C.emailLinks ? '<div class="dvline"><input id="dve" type="email" placeholder="
       box.innerHTML = `<h2>Team access</h2><p role="status">${h(note || `${list.filter(m => m.status === "pending").length} waiting for approval`)}</p>` +
         list.map(m => `<div class="dvm" data-id="${h(m.user_id)}"><b>${h(m.name || m.email)}</b><small>${h(m.email)} · ${h(m.status)}${m.status === "approved" ? " as " + h(m.role) : ""}</small>${m.user_id === me.user_id ? "<small>This is you.</small>" :
           `<div class="dvline"><select aria-label="Role for ${h(m.email)}">${["viewer", "editor", "admin"].map(x => `<option ${x === m.role ? "selected" : ""}>${x}</option>`).join("")}</select><button class="go" data-do="approved">${m.status === "approved" ? "Change role" : "Approve"}</button>${m.status !== "removed" ? '<button data-do="removed">Remove</button>' : ""}</div>`}</div>`).join("") +
-        `<div class="dvm"><b>Load school data</b><small>Choose the data bundle file. Records your team has already changed are kept.</small><div class="dvline"><input type="file" id="dvf" accept=".json"></div></div><div class="dvline"><button id="dvx">Close</button><button id="dvb">Download a backup</button></div>`;
+        `<div class="dvm"><b>Load school data</b><small>For the data bundle file. Records already here are not changed. Removed schools come back.</small><div class="dvline"><input type="file" id="dvf" accept=".json" aria-label="Data bundle file"></div></div>` +
+        `<div class="dvm"><b>Restore a backup</b><small>Puts every record in the backup back as it was, replacing later changes to it. Records added since stay.</small><div class="dvline"><input type="file" id="dvrf" accept=".json" aria-label="Backup file"></div></div><div class="dvline"><button id="dvx">Close</button><button id="dvb">Download a backup</button></div>`;
       box.querySelector("#dvx").onclick = () => d.remove();
       box.querySelectorAll("[data-do]").forEach(b => (b.onclick = async () => {
         const row = b.closest(".dvm");
         const u = await sb.from("members").update({ status: b.dataset.do, role: row.querySelector("select").value }).eq("user_id", row.dataset.id).select("user_id");
         draw(u.error ? u.error.message : u.data.length ? "Saved." : "Nothing changed.");
+        waiting();
       }));
+      const status = t => (box.querySelector("[role=status]").textContent = t);
       box.querySelector("#dvb").onclick = async () => {
-        const docs = [];
-        for (const c of ["schools", "activity", "reports", "settings"]) docs.push(...(await readAll(c)).map(x => ({ collection: c, id: x.id, data: x.data })));
-        api.downloads.save({ filename: `tracker-backup-${new Date().toISOString().slice(0, 10)}.json`, data: new Blob([JSON.stringify({ files: {}, docs })], { type: "application/json" }) });
+        try {
+          const docs = [];
+          for (const c of ["schools", "activity", "reports", "settings"]) docs.push(...(await readAll(c)).map(x => ({ collection: c, id: x.id, data: x.data })));
+          api.downloads.save({ filename: `tracker-backup-${new Date().toISOString().slice(0, 10)}.json`, data: new Blob([JSON.stringify({ files: {}, docs })], { type: "application/json" }) });
+          status(`Backup of ${docs.length} records downloaded.`);
+        } catch (x) { status("Backup did not download: " + x.message); }
       };
-      box.querySelector("#dvf").onchange = e => load(e.target.files[0], t => (box.querySelector("[role=status]").textContent = t)).then(draw, x => draw("Loading stopped: " + x.message));
+      box.querySelector("#dvf").onchange = e => load(e.target.files[0], status).catch(x => status("Loading stopped: " + x.message));
+      box.querySelector("#dvrf").onchange = e => restore(e.target.files[0], status).catch(x => status("Restore stopped: " + x.message));
     };
     draw();
   }
@@ -159,13 +197,22 @@ ${C.emailLinks ? '<div class="dvline"><input id="dve" type="email" placeholder="
     for (const [path, text] of files) {
       if (!/^(dir|geo|databank)\/[a-z0-9_-]+\.json$/.test(path)) throw new Error("Unexpected file in bundle: " + path);
       say(`Uploading ${++n} of ${files.length}…`);
-      ok(await sb.storage.from("data").upload(path, new Blob([text], { type: "application/json" }), { upsert: true }));
+      await ok(await sb.storage.from("data").upload(path, new Blob([text], { type: "application/json" }), { upsert: true }));
     }
     const docs = (bundle.docs || []).map(d => ({ collection: d.collection, id: d.id, data: d.data }));
-    for (let i = 0; i < docs.length; i += 200) ok(await sb.from("docs").upsert(docs.slice(i, i + 200), { onConflict: "collection,id", ignoreDuplicates: true }));
-    say("Loaded. Reloading…");
-    setTimeout(() => location.reload(), 1200);
-    return "Loaded.";
+    let added = 0;
+    for (let i = 0; i < docs.length; i += 200) added += (await ok(await sb.from("docs").upsert(docs.slice(i, i + 200), { onConflict: "collection,id", ignoreDuplicates: true }).select("id"))).length;
+    say(`Loaded. ${added} records added, ${docs.length - added} already here. Reloading…`);
+    setTimeout(() => location.reload(), 4000);
+  }
+  async function restore(file, say) {
+    if (!file) return;
+    const docs = (JSON.parse(await file.text()).docs || []).map(d => ({ collection: d.collection, id: d.id, data: d.data }));
+    if (!docs.length) throw new Error("No records in that file.");
+    if (!confirm(`Replace ${docs.length} records with the copies in this backup? Changes made to them since will be lost.`)) return say("Restore cancelled.");
+    for (let i = 0; i < docs.length; i += 200) await ok(await sb.from("docs").upsert(docs.slice(i, i + 200), { onConflict: "collection,id" }));
+    say(`Restored ${docs.length} records. Reloading…`);
+    setTimeout(() => location.reload(), 3000);
   }
   document.readyState === "loading" ? addEventListener("DOMContentLoaded", start) : start();
 })();

@@ -44,3 +44,9 @@ Those live in Supabase, where only people you approve can read them.
 ## Email links instead of Google (optional)
 Connect an email (SMTP) service under Authentication > Emails, turn the Email provider on
 with "Confirm email", then set `emailLinks: true` in `config.js`.
+
+## Looking after it
+
+- **Back up:** Team access > Download a backup. Keep the file private.
+- **Undo damage:** Team access > Restore a backup. Records in the file go back to how they were; records added since stay.
+- **Delete someone's account:** "Remove" only blocks them. To delete their name and email, go to Supabase > Authentication > Users, find them and choose Delete user. Names typed into school records or history must be edited by hand.
