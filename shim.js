@@ -100,9 +100,10 @@
 .dvbox h2{margin:0 0 8px;font-size:20px}.dvbox button,.dvbox input,.dvbox select{font:inherit;padding:9px 14px;border-radius:9px;border:1px solid #c9d2e6;background:#fff;color:inherit}
 .dvbox button.go{background:#163a8c;border-color:#163a8c;color:#fff}.dvbox .dvline{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
 .dvm{border-top:1px solid #e3e8f3;padding:10px 0}.dvm small{display:block;color:#56618a;overflow-wrap:anywhere}
-#dvme{display:flex;justify-content:flex-end;gap:8px;padding:6px 12px 0}#dvme button{font:13px system-ui,sans-serif;padding:7px 12px;border-radius:99px;border:1px solid #c9d2e6;background:#fff;color:#0b1a44}
-@media(prefers-color-scheme:dark){#dvme button{background:#13204a;border-color:#2c3c6e;color:#e8edfb}}
-#dvme button.due{background:#ff8a00;border-color:#ff8a00;color:#0b1a44;font-weight:600}`;
+#dvme{display:flex;justify-content:flex-end;gap:8px;padding:6px 12px 0}#dvme button{font:600 13px system-ui,sans-serif;padding:7px 14px;border-radius:99px;cursor:pointer}
+#dvme #dva{background:linear-gradient(110deg,#08163b,#1742a1);border:1px solid #2b5fd0;color:#fff}
+#dvme #dvo{background:transparent;border:1.5px solid var(--orange,#ff8a00);color:var(--ink,#0b1a44)}
+#dvme #dva.due{background:var(--orange,#ff8a00);border-color:var(--orange,#ff8a00);color:var(--on-orange,#0b1a44)}`;
   const el = (tag, id, html) => { const e = document.createElement(tag); e.id = id; e.innerHTML = html; document.body.append(e); return e; };
   let gate;
   const screen = html => { gate = gate || el("div", "dvgate", ""); gate.innerHTML = `<div class="dvbox"><h2>DataVerse Africa school tracker</h2>${html}</div>`; return gate; };
