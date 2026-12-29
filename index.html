@@ -50,6 +50,9 @@ nav{display:flex;gap:2px;flex:1;justify-content:center}
 .kpi span{order:1;display:flex;align-items:center}.kpi b{order:2;font-variant-numeric:tabular-nums;background:var(--soft);border-radius:10px;padding:0 8px;font-size:12.5px}
 .kpi.on{background:var(--navy);border-color:var(--navy);color:#fff}.kpi.on b{background:#ffffff26}
 .bar{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}.more{display:flex;gap:8px;flex-wrap:wrap}.more select{width:auto;max-width:300px}#fbtn{display:none}
+#found{order:0;flex:1 1 100%;width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:14px;background:var(--card);margin-top:8px;max-height:min(52vh,420px);overflow:auto}
+#found h3{font-size:12.5px;margin:0;padding:10px 14px 4px;color:var(--mut)}#found .row{display:block;width:100%;text-align:left;border-radius:0}#found p{margin:0;padding:10px 14px}
+body:not([data-view=map]) #found{display:none}
 #shown{font-size:12.5px;margin:6px 0 8px;min-height:4px}#shown button{min-height:28px;padding:1px 10px}
 body[data-view=fill] #filters,body[data-view=prog] #filters{display:none}
 
@@ -261,7 +264,7 @@ let listMax=150,dirLetter="",pending_import=null,myId=null,userApi=null,ro=false
 const home=()=>schools.get("enzy-royal");
 function km(a,b){const r=Math.PI/180,x=(b.lon-a.lon)*r*Math.cos((a.lat+b.lat)*r/2),y=(b.lat-a.lat)*r;return Math.hypot(x,y)*6371}
 const dist=s=>{const h=home();return h&&pinned(h)&&pinned(s)&&s.id!==h.id?km(h,s):null};
-const fold=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const fold=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f'\u2019.]/g,"").toLowerCase();
 const stateOf=v=>{const k=fold(v).replace(/ state$/,"").replace(/[^a-z]/g,"");if(["abuja","federalcapitalterritory","fctabuja"].includes(k))return"FCT";if(k==="nassarawa")return"Nasarawa";return STATES.find(s=>fold(s[0]).replace(/[^a-z]/g,"")===k)?.[0]||""};
 function filtered(ignoreStage){const words=fold($("q").value).split(/\s+/).filter(Boolean),l=$("fLevel").value,a=$("fArea").value,o=$("fOwner").value,st=$("fState").value,lg=$("fLga").value,ty=$("fType").value;
 const hit=s=>{const h=fold([s.name,s.state,s.lga,s.area,s.address,s.owner,s.contact,s.phone,s.email,s.website,s.notes,s.nextStep].join(" "));return words.every(w=>h.includes(w))};
@@ -403,7 +406,7 @@ if(rows.length>150&&!k&&!$("fLga").value){const g=new Map();for(const d of rows)
 body=[...g].sort((p,q)=>p[0].localeCompare(q[0])).map(([q,c])=>{const [s,l]=q.split("|");return`<button class="row" data-lga="${esc(q)}"><b>${esc(l||"LGA not known")}</b><small>${num_(c)} school${c===1?"":"s"}${st?"":", "+esc(s)}</small></button>`}).join("")}
 else{rows.sort((p,q)=>p.name<q.name?-1:p.name>q.name?1:0);head=`${n} listed school${rows.length===1?"":"s"}${where}`;
 body=rows.slice(0,sideMax).map(d=>`<button class="row" data-map="${esc(d.state+"|"+d.gid)}" ${chosen===d?'aria-current="true"':""}><b><i class="dot ${d.acc?"ap":"ls"}"></i>${esc(d.name)}</b><small>${[esc(d.area),k||$("fLga").value?"":d.lga?esc(d.lga)+" LGA":"",DCAT[d.cat]||"",d.acc?"approximate location":""].filter(Boolean).join(" · ")}</small></button>`).join("")+(rows.length>sideMax?`<button class="row more" data-more>Show more (${num_(rows.length-sideMax)} left)</button>`:"")}
-if(load.length)body=`<p class="note" role="status">Loading ${load.length>2?load.length+" states":load.join(" and ")}…</p>`+body;else if(!rows.length&&!bad.length)body=$("q").value.trim()?'<p class="note">No listed school matches here.</p><button class="row more" data-all>Search all states</button>':'<p class="note">No listed schools in this view. Zoom out or move the map.</p>';
+if(load.length)body=`<p class="note" role="status">Loading ${load.length>2?load.length+" states":load.join(" and ")}…</p>`+body;else if(!rows.length&&!bad.length)body=$("q").value.trim()?'<p class="note">No match in this part of the map.</p><button class="row more" data-all>Search all states</button>':'<p class="note">No listed schools in this view. Zoom out or move the map.</p>';
 if(bad.length)body+=`<p class="note warn">Could not load ${bad.length>2?bad.length+" states":bad.join(" and ")}.</p><button class="row more" data-retry>Try again</button>`}
 const html=`<div class="shead"><div class="seg" role="group" aria-label="List"><button data-side="tracked" aria-pressed="${mode==="tracked"}">Tracked <span>${num_(listN)}</span></button><button data-side="listed" aria-pressed="${mode!=="tracked"}">${lod==="nation"?"States":"Listed"}${n?` <span>${n}</span>`:""}</button></div><h3>${head}</h3></div>${body}`;
 if(html===sideWas)return;const f=document.activeElement,k=el.contains(f)?Object.entries(f.dataset)[0]:null,top=el.scrollTop,where_=[mode,lod,st,$("fLga").value,lgaSel?.i??""].join(),same=el.dataset.mode===where_;sideWas=html;el.innerHTML=html;el.dataset.mode=where_;el.scrollTop=same?top:0;
@@ -672,6 +675,27 @@ pipe.addEventListener("dragstart",e=>e.dataTransfer.setData("text",e.target.data
 pipe.addEventListener("dragover",e=>e.preventDefault());
 pipe.addEventListener("drop",e=>{e.preventDefault();const c=e.target.closest("[data-col]");if(c)move(e.dataTransfer.getData("text"),c.dataset.col)});
 $("vDir").onclick=()=>view_("dir");$("vFill").onclick=()=>view_("fill");$("fbtn").onclick=()=>{const on=$("bar").classList.toggle("open");$("fbtn").setAttribute("aria-expanded",on)};$("vMap").onclick=()=>view_("map");$("vPipe").onclick=()=>view_("pipe");$("vFollow").onclick=()=>view_("follow");$("vProg").onclick=()=>view_("prog");
+const found=document.createElement("div");found.id="found";found.hidden=true;found.setAttribute("role","region");found.setAttribute("aria-label","Search results");$("bar").after(found);
+let findTimer,findRun=0,findMax=20;
+function search(){const q=$("q").value.trim(),words=fold(q).split(/\s+/).filter(Boolean),run=++findRun;clearTimeout(findTimer);if(words.join("").length<3){found.hidden=true;found.innerHTML="";return}
+const st=$("fState").value,lg=$("fLga").value,need=st?[st]:STATES.map(x=>x[0]),mine=filtered(true),ids=new Set(mine.map(x=>x.id));
+const rank=n=>{const f=fold(n),w=f.split(/[^a-z0-9]+/);return words.filter(a=>w.some(x=>x.startsWith(a))).length+(f.includes(words.join(" "))?words.length:0)+(f.startsWith(words.join(" "))?words.length:0)+(f===words.join(" ")?words.length:0)};
+const draw=()=>{if(run!==findRun)return;const wait=need.filter(n=>!dirData.has(n)&&!dirBad.has(n)),bad=need.filter(n=>dirBad.has(n)),idx=trackedIndex(),ty=$("fType").value,rows=[];
+for(const n of need)for(const d of dirData.get(n)||[])if((!lg||d.lga===lg)&&(!ty||ownKey(d)===ty)&&words.every(w=>d.h.includes(w))&&!ids.has(idx(d)))rows.push([rank(d.name),d]);
+rows.sort((a,b)=>b[0]-a[0]||(b[1].state==="Anambra")-(a[1].state==="Anambra")||a[1].name.localeCompare(b[1].name));
+found.hidden=false;found.innerHTML=(mine.length?`<h3>Tracked (${num_(mine.length)})</h3>`+mine.slice(0,8).map(x=>`<button class="row" data-fid="${esc(x.id)}"><b><i class="dot" style="background:var(--${stageOf(x)})"></i>${esc(x.name)}</b><small>${[esc(x.area),x.lga?esc(x.lga)+" LGA":"",esc(x.state)].filter(Boolean).join(" · ")}</small></button>`).join(""):"")+
+(rows.length?`<h3>Listed, not tracked (${num_(rows.length)})</h3>`+rows.slice(0,findMax).map(([,d])=>`<button class="row" data-fmap="${esc(d.state+"|"+d.gid)}"><b>${esc(d.name)}</b><small>${[esc(d.area),d.lga?esc(d.lga)+" LGA":"",esc(d.state),DCAT[d.cat]||""].filter(Boolean).join(" · ")}</small></button>`).join("")+(rows.length>findMax?`<button class="row more" data-fmore>Show more (${num_(rows.length-findMax)} left)</button>`:""):"")+
+(wait.length?'<p class="note" role="status">Searching all listed schools…</p>':!rows.length&&!mine.length&&!bad.length?`<p class="note">No school matches “${esc(q)}”. Try fewer words or another spelling.</p>`:"")+
+(bad.length?`<p class="note warn">Could not search ${bad.length>2?bad.length+" states":bad.join(" and ")}.</p><button class="row more" data-fretry>Try again</button>`:"")};
+draw();if(need.some(n=>!dirData.has(n)))findTimer=setTimeout(()=>Promise.all(need.map(loadState)).then(draw),300)}
+found.onclick=e=>{const b=e.target.closest("button");if(!b)return;const v=b.dataset;
+if(v.fmore!==undefined){findMax+=30;search()}else if(v.fretry!==undefined){dirBad.clear();search()}
+else if(v.fmap){found.hidden=true;showOnMap(v.fmap)}
+else if(v.fid){found.hidden=true;const x=schools.get(v.fid);closePick();open(v.fid);if(sel===v.fid&&pinned(x))focusOn(X(x.lon),Y(x.lat),Math.min(mv.w,900))}};
+$("q").addEventListener("input",()=>{findMax=20;search()});
+$("q").addEventListener("keydown",e=>{if(e.key==="Escape")found.hidden=true;if(e.key==="Enter"){search();found.querySelector("button")?.focus()}});
+for(const i of ["fState","fLga","fType"])$(i).addEventListener("change",search);
+$("shown").addEventListener("click",e=>{if(e.target.id==="clear")search()});
 $("q").oninput=()=>{listMax=150;side=null;sideMax=60;closePick();render();if(view==="map"&&$("q").value.trim().length>2)fit()};$("fState").onchange=()=>{$("fLga").value=$("fArea").value="";dirLetter="";listMax=150;side=null;sideMax=60;lgaSel=null;closePick();render();const v=$("fState").value;$("live").textContent=v?v+", "+num_(DIRN[v][0])+" schools listed":"All Nigeria";if(!v)return nation();fitState(v)};$("fLga").onchange=()=>{dirLetter="";side=null;sideMax=60;closePick();lgaSel=null;render();const st=$("fState").value,lg=$("fLga").value;if(st&&lg)goLga(st,lg);else if(st)fitState(st);else fit()};for(const i of ["fLevel","fArea","fOwner","fType","fHas"])$(i).onchange=()=>{side=null;closePick();render();if(i==="fHas"&&$(i).value)needBank().then(render)};
 let dl=null;
 $("csv").onclick=async()=>{const cols=["name","state","lga","stage","step","priority","level","type","area","address","phone","email","website","owner","contact","nextStep","followUp","students","laptopsNeeded","startDate","instructor","classes","laptops","facilities","consent","lostReason","notes","lat","lon","pin","history","source","phone_source","email_source","website_source","address_source","contacts_checked"];
