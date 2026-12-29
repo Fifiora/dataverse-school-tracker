@@ -344,12 +344,13 @@ const showL=nat||!geo.lg?[]:geo.lg.filter(l=>(!st||l.st===st)&&l.bb[2]>q[0]&&l.b
 {const g=$("gLga"),have=new Map([...g.children].map(e=>[+e.dataset.l,e])),want=new Set(showL.map(l=>l.i));for(const [i,e] of have)if(!want.has(i))e.remove();
 const add_=showL.filter(l=>!have.has(l.i));if(add_.length)g.insertAdjacentHTML("beforeend",add_.map(l=>`<path class="lg" data-l="${l.i}" d="${l.d}"/>`).join(""))}
 {const e=[];if(geo.st){if(nat)for(const n in tracked)geo.st.get(n)&&e.push(`<path class="edge trk" d="${geo.st.get(n).d}"/>`);if(st&&geo.st.get(st))e.push(`<path class="edge on" d="${geo.st.get(st).d}"/>`)}if(lgaSel)e.push(`<path class="edge lgon" d="${lgaSel.d}"/>`);const h=e.join("");if(h!==edgeWas)$("gEdge").innerHTML=edgeWas=h}
-if(nat){near=[];const big=b.r.width>600,fs=big?11.5:10;
+if(nat){near=[];const big=b.r.width>600,fs=big?11.5:9;
 const order=[...STATES].map(([n,,la,lo])=>{const g=geo.st?.get(n);return{n,x:g?g.c[0]:X(lo),y:g?g.c[1]:Y(la),t:tracked[n],a:(tracked[n]?1e12:0)+(n===st?2e12:0)+(g?.area||0)}}).sort((p,q)=>q.a-p.a);
 for(const o of order){const all=DIRN[o.n]?.[0]||0;if(!geo.st){const r=big?14:9;add(o.x,o.y,`<circle class="cl" r="${r}"/>${big?`<text class="cn" y="3.500">${short(all)}</text>`:""}`,"pin",`data-state="${o.n}"`);marks.push({t:"state",x:o.x,y:o.y,r,n:o.n});const p=at(o.x,o.y);taken.push([p[0]-r,p[1]-r,p[0]+r,p[1]+r])}}
-for(const o of order){const p=at(o.x,o.y),all=DIRN[o.n]?.[0]||0,w=textW(o.n,`600 ${fs}px`),pill=o.t?(big?num_(o.t.n)+" tracked":String(o.t.n)):"",pw=pill?textW(pill,"700 10.500px")+12:0,sub=big?short(all):"",dy=geo.st?0:22;
-for(const [two,oy] of o.t?[[1,0],[1,-16],[1,16]]:[[1,0],[1,-12],[1,12],[0,0],[0,-9],[0,9]]){if(!two&&!big&&o.t)continue;const h=fs+(pill?17:0)+(sub&&two?12:0),ww=Math.max(w,pw),r=[p[0]-ww/2,p[1]+oy+dy-h/2,p[0]+ww/2,p[1]+oy+dy+h/2];if(hits(r,1)&&!(o.t&&oy===16))continue;taken.push(r);
-let y=oy+dy-h/2+fs-1.5,m=`<text class="sn" style="font-size:${fs}px" y="${y}">${o.n}</text>`;if(sub&&two){y+=12;m+=`<text class="sc" y="${y}">${sub}</text>`}if(pill){y+=5;m+=`<rect class="pill" x="${-pw/2}" y="${y}" width="${pw}" height="15" rx="7.500"/><text class="pt" y="${y+11}">${pill}</text>`}
+for(const o of order){const p=at(o.x,o.y),all=DIRN[o.n]?.[0]||0,w=textW(o.n,`600 ${fs}px`),pill=o.t?(big?num_(o.t.n)+" tracked":String(o.t.n)):"",pw=pill?textW(pill,"700 10.500px")+12:0,sub=short(all),dy=geo.st?0:22;
+const lh=big?12:9.5,tries=o.t?[[1,0],[1,-16],[1,16]]:big?[[1,0],[1,-12],[1,12],[0,0],[0,-9],[0,9]]:[[1,0],[1,-7],[1,7],[1,0,-8],[1,0,8],[1,-12],[1,12],[1,-7,-9],[1,-7,9],[1,7,-9],[1,7,9],[0,0],[0,-7],[0,7],[0,0,-9],[0,0,9]];
+for(const [two,oy,ox=0] of tries){if(!two&&!big&&o.t)continue;const h=fs+(pill?17:0)+(sub&&two?lh:0),ww=Math.max(big?w:w*.94,pw),r=[p[0]+ox-ww/2,p[1]+oy+dy-h/2,p[0]+ox+ww/2,p[1]+oy+dy+h/2];if(hits(r,big?1:0)&&!(o.t&&oy===16))continue;taken.push(r);
+let y=oy+dy-h/2+fs-1.5,m=`<text class="sn" style="font-size:${fs}px" x="${ox}" y="${y}">${o.n}</text>`;if(sub&&two){y+=lh;m+=`<text class="sc"${big?"":' style="font-size:8.5px"'} x="${ox}" y="${y}">${sub}</text>`}if(pill){y+=5;m+=`<rect class="pill" x="${-pw/2}" y="${y}" width="${pw}" height="15" rx="7.500"/><text class="pt" y="${y+11}">${pill}</text>`}
 add(o.x,o.y,m,"lab");break}}
 }else{nearStates(b);lgaOptions();
 /* tracked schools */
