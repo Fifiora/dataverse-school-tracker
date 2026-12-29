@@ -1,0 +1,5 @@
+# Private data: never commit these
+dataverse-data*.json
+tracker-backup*.json
+*.csv
+*.xlsx
