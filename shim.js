@@ -104,9 +104,9 @@
     await check(data.session.user);
   }
   function signIn() {
-    const g = screen(`<p>Sign in to ask for access. Someone on the team approves each person.</p>
+    const g = screen(`<p>Tracks school outreach for DataVerse Africa's Digital Literacy, AI, Programming &amp; Robotics program.</p><p>Sign in to ask for access. Someone on the team approves each person.</p>
 <div class="dvline"><button class="go" id="dvg">Sign in with Google</button></div>
-${C.emailLinks ? '<div class="dvline"><input id="dve" type="email" placeholder="you@example.com" aria-label="Email"><button id="dvl">Email me a link</button></div>' : ""}<p id="dvmsg" role="status"></p>`);
+${C.emailLinks ? '<div class="dvline"><input id="dve" type="email" placeholder="you@example.com" aria-label="Email"><button id="dvl">Email me a link</button></div>' : ""}<p id="dvmsg" role="status"></p><p><a href="privacy.html">Privacy</a></p>`);
     const back = location.origin + location.pathname;
     const msg = t => (g.querySelector("#dvmsg").textContent = t);
     g.querySelector("#dvg").onclick = async () => { const r = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: back } }); if (r.error) msg(r.error.message); };
